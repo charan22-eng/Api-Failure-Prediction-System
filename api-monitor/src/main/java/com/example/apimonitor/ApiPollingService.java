@@ -1,42 +1,59 @@
 package com.example.apimonitor;
 
+import jakarta.annotation.PreDestroy;
+import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
-
-import java.time.Instant;
-import java.util.List;
+import org.springframework.web.client.*;
 
 @Service
 public class ApiPollingService {
-
     private static final Logger logger = LoggerFactory.getLogger(ApiPollingService.class);
-
     private final KafkaTemplate<String, ApiLog> kafkaTemplate;
+    private final ApiTargetRepository targetRepository;
     private final RestTemplate restTemplate;
+    private final ExecutorService workers;
+    private final int parallelism;
+    private final LongAdder deliveryFailures = new LongAdder();
 
     @Value("${kafka.topic.api-logs}")
     private String topic;
 
-    @Value("${apis.to.monitor:https://api.github.com,https://jsonplaceholder.typicode.com/posts,https://api.coindesk.com/v1/bpi/currentprice.json}")
-    private String apisToMonitorConfig;
-
-    private String[] getApisToMonitor() {
-        return apisToMonitorConfig.split(",");
+    @Autowired
+    public ApiPollingService(KafkaTemplate<String, ApiLog> kafka, ApiTargetRepository targets,
+            @Value("${monitor.workers:4}") int parallelism,
+            @Value("${monitor.connect-timeout-ms:2000}") int connectMs,
+            @Value("${monitor.read-timeout-ms:3000}") int readMs) {
+        this(kafka, targets, parallelism, client(connectMs, readMs));
     }
 
-    private final ApiTargetRepository targetRepository;
+    private static RestTemplate client(int connectMs, int readMs) {
+        if (connectMs <= 0 || readMs <= 0) throw new IllegalArgumentException("Positive timeouts required");
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(connectMs);
+        factory.setReadTimeout(readMs);
+        return new RestTemplate(factory);
+    }
 
-    public ApiPollingService(KafkaTemplate<String, ApiLog> kafkaTemplate, ApiTargetRepository targetRepository) {
-        this.kafkaTemplate = kafkaTemplate;
-        this.targetRepository = targetRepository;
-        this.restTemplate = new RestTemplate();
-        
+    ApiPollingService(KafkaTemplate<String, ApiLog> kafka, ApiTargetRepository targets,
+                      int parallelism, RestTemplate client) {
+        if (parallelism < 1 || parallelism > 32) throw new IllegalArgumentException("Use 1–32 workers");
+        this.kafkaTemplate = kafka;
+        this.targetRepository = targets;
+        this.restTemplate = client;
+        this.parallelism = parallelism;
+        this.workers = Executors.newFixedThreadPool(parallelism);
         // Seed initial data if empty
         if (targetRepository.count() == 0) {
             targetRepository.save(new ApiTarget("https://api.github.com", "github", true));
@@ -46,50 +63,67 @@ public class ApiPollingService {
         }
     }
 
-    @Scheduled(fixedRate = 5000)
+    // One task per worker keeps the submission queue bounded even for large target lists.
+    @Scheduled(fixedDelayString = "${monitor.delay-ms:5000}")
     public void pollApis() {
-        List<ApiTarget> activeTargets = targetRepository.findByIsActiveTrue();
-        
-        for (ApiTarget target : activeTargets) {
-            String apiUrl = target.getUrl();
-            String apiName = target.getName() != null ? target.getName() : getApiName(apiUrl);
-            long startTime = System.currentTimeMillis();
-            int statusCode = 500; // Default to 500 on failure
+        List<ApiTarget> targets = targetRepository.findByIsActiveTrue();
+        AtomicInteger next = new AtomicInteger();
+        List<CompletableFuture<Void>> jobs = new ArrayList<>();
+        for (int i = 0; i < Math.min(parallelism, targets.size()); i++) {
+            jobs.add(CompletableFuture.runAsync(() -> {
+                int index;
+                while ((index = next.getAndIncrement()) < targets.size()) {
+                    measure(targets.get(index));
+                }
+            }, workers));
+        }
+        CompletableFuture.allOf(jobs.toArray(CompletableFuture[]::new)).join();
+    }
 
-            try {
-                ResponseEntity<String> response = restTemplate.getForEntity(apiUrl, String.class);
-                statusCode = response.getStatusCode().value();
-            } catch (Exception e) {
-                logger.error("Error fetching API {}: {}", apiUrl, e.getMessage());
-                // Leave statusCode as 500 if an exception occurs
-            }
-
-            long responseTime = System.currentTimeMillis() - startTime;
-            long timestamp = Instant.now().toEpochMilli();
-
-            ApiLog log = new ApiLog(apiName, responseTime, statusCode, timestamp);
-            
-            // Generate structured log to console
-            logger.info("{}", String.format("{\"api\": \"%s\", \"response_time\": %d, \"status\": %d, \"timestamp\": %d}",
-                    log.getApi(), log.getResponse_time(), log.getStatus(), log.getTimestamp()));
-
-            // Send to Kafka
-            kafkaTemplate.send(topic, log.getApi(), log);
+    private void measure(ApiTarget target) {
+        String url = target.getUrl();
+        String name = target.getName() != null ? target.getName() : getApiName(url);
+        long start = System.nanoTime();
+        int status;
+        try {
+            status = restTemplate.getForEntity(url, Void.class).getStatusCode().value();
+        } catch (RestClientResponseException e) {
+            status = e.getStatusCode().value();
+        } catch (ResourceAccessException e) {
+            status = e.getMostSpecificCause() instanceof SocketTimeoutException ? -1 : 0;
+        } catch (RestClientException | IllegalArgumentException e) {
+            status = 0;
+        }
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        ApiLog event = new ApiLog(name, elapsed, status, System.currentTimeMillis());
+        try {
+            kafkaTemplate.send(topic, name, event).whenComplete((result, failure) -> {
+                if (failure != null) recordFailure(failure);
+            });
+        } catch (RuntimeException e) {
+            recordFailure(e);
         }
     }
 
+    private void recordFailure(Throwable failure) {
+        deliveryFailures.increment();
+        logger.warn("Kafka delivery failed ({}), total failures={}",
+                failure.getClass().getSimpleName(), deliveryFailures.sum());
+    }
+
+    long failedDeliveries() {
+        return deliveryFailures.sum();
+    }
+
+    @PreDestroy
+    void close() {
+        workers.shutdown();
+    }
+
     private String getApiName(String url) {
-        if (url.contains("github.com")) return "github";
-        if (url.contains("jsonplaceholder")) return "jsonplaceholder";
-        if (url.contains("coindesk.com")) return "coindesk";
-        
-        // Extract a better name for custom APIs
         try {
-            java.net.URL parsed = new java.net.URL(url);
-            String host = parsed.getHost();
-            // remove www. if present
-            return host.startsWith("www.") ? host.substring(4) : host;
-        } catch(Exception e) {
+            return new java.net.URL(url).getHost().replaceFirst("^www\\.", "");
+        } catch (java.net.MalformedURLException e) {
             return "unknown";
         }
     }
