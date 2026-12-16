@@ -1,0 +1,32 @@
+name: API monitor tests
+on:
+  push:
+    paths:
+      - 'api-monitor/**'
+      - '.github/workflows/api-monitor.yml'
+  pull_request:
+    paths:
+      - 'api-monitor/**'
+      - '.github/workflows/api-monitor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: api-monitor/pom.xml
+      - name: Run poller unit tests
+        working-directory: api-monitor
+        run: mvn --batch-mode --no-transfer-progress test
