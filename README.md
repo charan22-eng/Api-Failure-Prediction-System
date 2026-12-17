@@ -19,9 +19,10 @@ flowchart LR
     G --> H[React dashboard]
 ~~~
 
-- The [Java poller](api-monitor/src/main/java/com/example/apimonitor/ApiPollingService.java) schedules a cycle every five seconds and visits active targets sequentially. One slow target can delay the next measurement.
-- The [Python service](ml-service/main.py) begins training after 50 samples and retains up to 1,000 response times. Targets share a latency baseline, so a consistently slower endpoint can stand out even when healthy.
-- A non-2xx status triggers a flag independently of the model. The poller currently records a generic 500 on exceptions, which can obscure the difference between a transport failure and an HTTP error.
+- The [Java poller](api-monitor/src/main/java/com/example/apimonitor/ApiPollingService.java) runs four workers by default. It waits five seconds after each cycle. Configure `monitor.workers` (1–32), `monitor.connect-timeout-ms` (2000), `monitor.read-timeout-ms` (3000) and `monitor.delay-ms` (5000) through Spring configuration.
+- HTTP responses preserve their actual status. Internal codes −1 and 0 distinguish socket timeouts and other request failures. Kafka send failures are counted and logged. The counter resets at restart and does not guarantee redelivery.
+- The [latency model](ml-service/latency.py) learns separately for each target name. Use distinct names. It trains on 50 successful responses and retrains every 100 successful samples, retaining the most recent 1,000 per name. Up to 128 baselines stay in memory. Least recently used baselines restart their warmup after eviction.
+- Failed requests trigger alerts without training the model. A slow successful response is scored against previous samples. Model state resets on restart.
 
 ## Run locally
 
@@ -47,7 +48,34 @@ With Java 17 and Maven installed, run the same tests as [GitHub Actions](.github
 mvn -f api-monitor/pom.xml test
 ~~~
 
-[The tests](api-monitor/src/test/java/com/example/apimonitor/ApiPollingServiceTest.java) mock the target repository, HTTP responses and Kafka producer. They check that an empty cycle emits no events and that a failed request does not block the next target. They do not exercise a live broker or measure detection accuracy.
+[The tests](api-monitor/src/test/java/com/example/apimonitor/ApiPollingServiceTest.java) mock the target repository, HTTP responses and Kafka producer. They cover empty cycles, worker limits, HTTP errors, timeout classification and Kafka send failures. No live broker is required.
+
+## Verify the latency model
+
+With Python 3.10 or 3.11, run these commands from the repository root.
+
+~~~sh
+cd ml-service
+python -m pip install "numpy<2" scikit-learn==1.4.0
+python -m unittest test_latency -v
+~~~
+
+These tests cover error classification, target isolation, eviction and retraining after the history fills. They do not measure forecasting accuracy.
+
+## Synthetic slowdown benchmark
+
+Run `python benchmark.py` from `ml-service` after installing the dependencies above. Each scenario uses two targets with 50 ms and 350 ms baselines, Gaussian noise at 10% of each baseline and 100 warmup requests per target. The script injects 20 spikes into 400 scored observations. Both rules see identical samples in each scenario.
+
+| Spike and seed | Alert rule | Spikes caught | False alerts | Precision | Recall |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 4×, seed 42 | Isolation Forest alone | 20/20 | 28 | 41.7% | 100% |
+| 4×, seed 42 | With slowdown threshold | 20/20 | 2 | 90.9% | 100% |
+| 1.25×, seed 101 | Isolation Forest alone | 11/20 | 21 | 34.4% | 55% |
+| 1.25×, seed 101 | With slowdown threshold | 4/20 | 0 | 100% | 20% |
+
+The default rule requires a model outlier above the rolling median plus three scaled median absolute deviations, with a 1 ms floor on the scale. This reduces noise and misses subtle regressions. These Python 3.11 and scikit-learn 1.4.0 results describe the synthetic fixture only. HTTP failures, timeouts and transport errors always alert separately.
+
+The dashboard reports degraded status while its consumer lacks a Kafka assignment. After a disconnect it retries every five seconds and starts at the latest offset. Samples during outages can be lost. The service accepts operator-provided URLs, so keep it on a trusted development network.
 
 ## Dashboard screenshots
 

@@ -3,10 +3,14 @@ on:
   push:
     paths:
       - 'api-monitor/**'
+      - 'ml-service/**'
+      - 'dashboard/**'
       - '.github/workflows/api-monitor.yml'
   pull_request:
     paths:
       - 'api-monitor/**'
+      - 'ml-service/**'
+      - 'dashboard/**'
       - '.github/workflows/api-monitor.yml'
   workflow_dispatch:
 
@@ -30,3 +34,32 @@ jobs:
       - name: Run poller unit tests
         working-directory: api-monitor
         run: mvn --batch-mode --no-transfer-progress test
+
+  latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+        working-directory: ml-service
+      - run: python -m unittest discover -v
+        working-directory: ml-service
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+        working-directory: dashboard
+      - run: npm run build
+        working-directory: dashboard

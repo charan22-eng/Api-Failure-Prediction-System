@@ -36,6 +36,7 @@ function App() {
         const lRes = await axios.get('http://localhost:8000/logs?limit=30');
         setLogs(lRes.data.reverse());
       } catch (err) {
+        setHealth({ status: 'offline' });
         console.error("Error fetching data:", err);
       }
     };
@@ -128,7 +129,7 @@ function App() {
     try {
       const res = await axios.post('http://localhost:8000/targets', { url: newApiUrl, name: newApiName });
       if (res.data.status === 'success') {
-        setAddStatus('Success! Monitoring will begin in 5s.');
+        setAddStatus('Success! Monitoring will begin on the next cycle.');
         setNewApiUrl('');
         setNewApiName('');
         setTimeout(() => setAddStatus(null), 3000);
@@ -143,15 +144,15 @@ function App() {
   return (
     <div className="container">
       <header className="header">
-        <h1>INTELLIGENT API MONITIX</h1>
+        <h1>API MONITOR</h1>
         <div className="status-badge">
           <div className="status-item">
              <span className="status-dot" style={{ color: health.status === 'up' ? 'var(--success)' : 'var(--danger)', backgroundColor: health.status === 'up' ? 'var(--success)' : 'var(--danger)' }}></span>
-             {health.status === 'up' ? 'System Online' : 'System Offline'}
+             {health.status === 'up' ? 'Monitoring' : health.status === 'degraded' ? 'Waiting for telemetry' : 'Disconnected'}
           </div>
           <div className="status-item">
              <span className="status-dot" style={{ color: health.model_trained ? 'var(--success)' : 'var(--warning)', backgroundColor: health.model_trained ? 'var(--success)' : 'var(--warning)' }}></span>
-             Model: {health.model_trained ? `Trained (${health.data_points} pts)` : 'Training...'}
+             Model: {health.model_trained ? `${health.trained_targets}/${health.tracked_targets} targets trained` : 'Waiting for samples'}
           </div>
         </div>
       </header>
@@ -178,17 +179,17 @@ function App() {
         <div className="card alerts-card">
           <h2>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            Threat Anomalies {anomalies.length > 0 && <span className="alert-count">{anomalies.length}</span>}
+            API alerts {anomalies.length > 0 && <span className="alert-count">{anomalies.length}</span>}
           </h2>
           {anomalies.length === 0 ? (
-            <p style={{ color: 'var(--text-secondary)' }}>Systems operating nominally. No anomalies detected in strictly defined boundaries.</p>
+            <p style={{ color: 'var(--text-secondary)' }}>{health.status === 'up' ? 'No alerts in the latest samples.' : 'Waiting for fresh measurements.'}</p>
           ) : (
             <ul className="anomaly-list">
               {anomalies.map((a, i) => (
                 <li key={i} className="anomaly-item">
                   <span className="anomaly-api">{a.api.toUpperCase()}</span>
                   <div className="anomaly-details">
-                    <span>Latency: {a.response_time}ms</span> | <span>HTTP: {a.status}</span>
+                    <span>Latency: {a.response_time}ms</span> | <span>{a.status === -1 ? 'Timeout' : a.status === 0 ? 'Transport error' : 'HTTP ' + a.status}{a.reason === 'latency' ? ' · Unusual latency' : ''}</span>
                   </div>
                   <span className="anomaly-time">{new Date(a.timestamp).toLocaleTimeString()}</span>
                 </li>
