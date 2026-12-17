@@ -1,8 +1,9 @@
 apiVersion: 1
-
 datasources:
-  - name: MongoDB
-    type: marcusolsson-json-datasource
+  - name: Monitor Prometheus
+    uid: monitor-prometheus
+    type: prometheus
     access: proxy
-    url: http://python-ml:8000/logs
+    url: http://prometheus:9090
     isDefault: true
+    editable: false

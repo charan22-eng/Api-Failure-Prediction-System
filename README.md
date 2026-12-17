@@ -40,6 +40,12 @@ docker compose logs -f springboot python-ml
 
 Keep this demo on a trusted development machine. To stop it, run `docker compose stop`. Restart with `docker compose up -d`. To rebuild the dashboard after an edit, use `docker compose up -d --build react-dashboard`.
 
+## Observe the pipeline
+
+Open [Grafana](http://localhost:3001/d/api-monitor) on the local Compose host. The provisioned dashboard uses the built-in Prometheus data source. It shows measurement rates by outcome, estimated p95 for successful probes, Kafka partition assignment and consumer retries. Allow several scrapes for rates to populate. [Prometheus](http://localhost:9090) scrapes [the metrics endpoint](http://localhost:8000/metrics) every five seconds. Metrics use a fixed set of outcome labels and exclude target names and URLs.
+
+The [integration workflow](.github/workflows/integration.yml) uses an isolated Compose database and two local HTTP routes. The [check](deployment/check_pipeline.py) verifies that a 200 and a 404 reach MongoDB through the poller and Kafka, then checks the Prometheus sample and Grafana health endpoint. Run it only on a fresh stack. It adds two targets before starting the poller.
+
 ## Verify the poller
 
 With Java 17 and Maven installed, run the same tests as [GitHub Actions](.github/workflows/api-monitor.yml).

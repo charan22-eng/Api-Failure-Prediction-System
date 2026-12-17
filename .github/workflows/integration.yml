@@ -1,0 +1,31 @@
+name: Telemetry integration
+on:
+  push:
+    paths: ['docker-compose.yml', 'deployment/**', 'api-monitor/**', 'ml-service/**', '.github/workflows/integration.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check configuration and start isolated services
+        run: |
+          docker compose config --quiet
+          docker compose up -d zookeeper kafka mongodb prometheus grafana
+          docker compose build springboot python-ml
+          docker compose up -d --no-build python-ml
+      - name: Verify status, storage, metrics and Grafana
+        run: python3 deployment/check_pipeline.py
+      - name: Diagnose failure
+        if: failure()
+        run: docker compose logs --tail 70
+      - name: Stop CI containers
+        if: always()
+        run: docker compose down

@@ -1,102 +1,145 @@
 {
-  "annotations": {
-    "list": [ ]
-  },
-  "editable": true,
-  "fiscalYearStartMonth": 0,
-  "graphTooltip": 0,
-  "id": null,
-  "links": [ ],
-  "liveNow": false,
-  "panels": [
-    {
-      "datasource": "MongoDB",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisAtZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "staircase": false,
-            "timezone": [
-              "browser"
-            ]
-          },
-          "mappings": [ ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": [ ]
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 0
-      },
-      "id": 2,
-      "options": {
-        "legend": {
-          "calcs": [ ],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "title": "API Response Time",
-      "type": "timeseries"
-    }
-  ],
-  "schemaVersion": 33,
-  "style": "dark",
-  "tags": [ ],
-  "templating": {
-    "list": [ ]
-  },
-  "time": {
-    "from": "now-6h",
-    "to": "now"
-  },
-  "timepicker": { },
-  "timezone": "",
   "title": "API Monitor",
   "uid": "api-monitor",
-  "version": 1,
-  "weekStart": ""
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Stored measurements per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "monitor-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (rate(monitor_measurements_total[2m]))",
+          "legendFormat": "{{reason}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "monitor-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Successful HTTP latency · estimated p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "monitor-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(monitor_latency_seconds_bucket[2m])))",
+          "legendFormat": "p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "monitor-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Kafka partition assigned",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "monitor-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "monitor_consumer_assigned",
+          "legendFormat": "assigned",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "monitor-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Consumer retries in five minutes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "monitor-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(monitor_consumer_retries_total[5m])",
+          "legendFormat": "retries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "monitor-prometheus"
+          }
+        }
+      ]
+    }
+  ]
 }

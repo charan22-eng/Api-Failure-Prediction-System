@@ -5,3 +5,4 @@ scikit-learn==1.4.0
 pymongo==4.6.2
 numpy<2
 pydantic>=2,<3
+prometheus-client>=0.20,<1

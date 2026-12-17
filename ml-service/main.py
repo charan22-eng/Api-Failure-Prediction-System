@@ -3,7 +3,8 @@ import json
 import logging
 from contextlib import asynccontextmanager
 from threading import Event, Thread
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
 from kafka import KafkaConsumer
 from pymongo import MongoClient
@@ -14,6 +15,12 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 connected = Event()
+measurements = Counter("monitor_measurements", "Stored probes by outcome", ["reason"])
+latencies = Histogram("monitor_latency_seconds", "Successful HTTP request duration",
+                      buckets=(.01, .025, .05, .1, .25, .5, 1, 2, 5, 10))
+assignments = Gauge("monitor_consumer_assigned", "Consumer has a Kafka partition")
+assignments.set_function(lambda: int(connected.is_set()))
+reconnects = Counter("monitor_consumer_retries", "Consumer retries after failure")
 
 
 @asynccontextmanager
@@ -72,6 +79,7 @@ def process_kafka_messages(stop):
                             return
                         store_measurement(message.value)
         except Exception:
+            reconnects.inc()
             logger.exception("Telemetry unavailable. Reconnecting in five seconds")
         finally:
             connected.clear()
@@ -100,6 +108,14 @@ def store_measurement(raw):
     anomaly, reason = monitor.observe(name, status, latency)
     collection.insert_one({"api": name, "response_time": latency, "status": status,
                            "timestamp": stamp, "anomaly": anomaly, "reason": reason})
+    measurements.labels(reason=reason).inc()
+    if 200 <= status < 300:
+        latencies.observe(latency / 1000)
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    return Response(generate_latest(), headers={"Content-Type": CONTENT_TYPE_LATEST})
 
 
 @app.get("/health")
