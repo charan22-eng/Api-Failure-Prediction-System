@@ -68,6 +68,24 @@ python -m unittest test_latency -v
 
 These tests cover error classification, target isolation, eviction and retraining after the history fills. They do not measure forecasting accuracy.
 
+## How many alerts does the slowdown threshold suppress?
+
+[Replay code](ml-service/evaluate.py) · [Counts by endpoint and scenario](ml-service/evaluation.json)
+
+Run `python evaluate.py` from `ml-service` with the dependencies above. The replay scores 1,200 observations on the same chronological stream for three detectors. Seeds 17, 42 and 101 each start with 100 unscored samples per endpoint. Both endpoints (50 and 350 ms) see 10% Gaussian noise. Each detector scores before learning from the current sample.
+
+| Detector | True alerts | False alerts | Missed slowdowns | Precision | Recall | False positive rate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default Isolation Forest with threshold | 296 | 4 | 136 | 98.67% | 68.52% | 0.52% |
+| Rolling median + 3 scaled MAD only | 296 | 4 | 136 | 98.67% | 68.52% | 0.52% |
+| Isolation Forest alone | 356 | 64 | 76 | 84.76% | 82.41% | 8.33% |
+
+The threshold eliminated 60 false alerts and missed 60 additional slow observations. The simpler median absolute deviation (MAD) rule matched the default on this stream. These results provide no evidence of added detection benefit from the forest on this sample.
+
+The default caught all 36 fourfold spikes and all 120 readings in sustained twofold slowdowns. It caught only 8 of 36 mild spikes and 132 of 240 drift readings. Each step of the ramp from 1.025× to 2× counts as a slowdown, including changes smaller than ordinary noise. Fast responses are negatives. The 432 positive labels count individual readings, so consecutive readings from one incident count separately.
+
+HTTP 429, HTTP 503, timeout and transport errors are checked separately from latency. The replay measures synthetic observations and cannot estimate production incident prevalence or advance warning time. CI regenerates the results and compares them with the published JSON.
+
 ## Synthetic slowdown benchmark
 
 Run `python benchmark.py` from `ml-service` after installing the dependencies above. Each scenario uses two targets with 50 ms and 350 ms baselines, Gaussian noise at 10% of each baseline and 100 warmup requests per target. The script injects 20 spikes into 400 scored observations. Both rules see identical samples in each scenario.

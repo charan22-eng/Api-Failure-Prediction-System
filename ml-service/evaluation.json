@@ -1,0 +1,199 @@
+{
+  "seeds": [
+    17,
+    42,
+    101
+  ],
+  "targets_ms": {
+    "catalog": 50,
+    "orders": 350
+  },
+  "warmup_per_target": 100,
+  "scored": 1200,
+  "production": {
+    "overall": {
+      "tp": 296,
+      "tn": 764,
+      "fp": 4,
+      "fn": 136,
+      "precision": 0.9867,
+      "recall": 0.6852,
+      "false_positive_rate": 0.0052,
+      "f1": 0.8087
+    },
+    "scenarios": {
+      "drift": {
+        "alerts": 132,
+        "observations": 240
+      },
+      "fast": {
+        "alerts": 0,
+        "observations": 18
+      },
+      "mild": {
+        "alerts": 8,
+        "observations": 36
+      },
+      "normal": {
+        "alerts": 4,
+        "observations": 750
+      },
+      "spike": {
+        "alerts": 36,
+        "observations": 36
+      },
+      "sustained": {
+        "alerts": 120,
+        "observations": 120
+      }
+    },
+    "by_target": {
+      "catalog": {
+        "tp": 156,
+        "tn": 382,
+        "fp": 2,
+        "fn": 60,
+        "precision": 0.9873,
+        "recall": 0.7222,
+        "false_positive_rate": 0.0052,
+        "f1": 0.8342
+      },
+      "orders": {
+        "tp": 140,
+        "tn": 382,
+        "fp": 2,
+        "fn": 76,
+        "precision": 0.9859,
+        "recall": 0.6481,
+        "false_positive_rate": 0.0052,
+        "f1": 0.7821
+      }
+    }
+  },
+  "rolling_mad": {
+    "overall": {
+      "tp": 296,
+      "tn": 764,
+      "fp": 4,
+      "fn": 136,
+      "precision": 0.9867,
+      "recall": 0.6852,
+      "false_positive_rate": 0.0052,
+      "f1": 0.8087
+    },
+    "scenarios": {
+      "drift": {
+        "alerts": 132,
+        "observations": 240
+      },
+      "fast": {
+        "alerts": 0,
+        "observations": 18
+      },
+      "mild": {
+        "alerts": 8,
+        "observations": 36
+      },
+      "normal": {
+        "alerts": 4,
+        "observations": 750
+      },
+      "spike": {
+        "alerts": 36,
+        "observations": 36
+      },
+      "sustained": {
+        "alerts": 120,
+        "observations": 120
+      }
+    },
+    "by_target": {
+      "catalog": {
+        "tp": 156,
+        "tn": 382,
+        "fp": 2,
+        "fn": 60,
+        "precision": 0.9873,
+        "recall": 0.7222,
+        "false_positive_rate": 0.0052,
+        "f1": 0.8342
+      },
+      "orders": {
+        "tp": 140,
+        "tn": 382,
+        "fp": 2,
+        "fn": 76,
+        "precision": 0.9859,
+        "recall": 0.6481,
+        "false_positive_rate": 0.0052,
+        "f1": 0.7821
+      }
+    }
+  },
+  "forest": {
+    "overall": {
+      "tp": 356,
+      "tn": 704,
+      "fp": 64,
+      "fn": 76,
+      "precision": 0.8476,
+      "recall": 0.8241,
+      "false_positive_rate": 0.0833,
+      "f1": 0.8357
+    },
+    "scenarios": {
+      "drift": {
+        "alerts": 176,
+        "observations": 240
+      },
+      "fast": {
+        "alerts": 18,
+        "observations": 18
+      },
+      "mild": {
+        "alerts": 24,
+        "observations": 36
+      },
+      "normal": {
+        "alerts": 46,
+        "observations": 750
+      },
+      "spike": {
+        "alerts": 36,
+        "observations": 36
+      },
+      "sustained": {
+        "alerts": 120,
+        "observations": 120
+      }
+    },
+    "by_target": {
+      "catalog": {
+        "tp": 181,
+        "tn": 354,
+        "fp": 30,
+        "fn": 35,
+        "precision": 0.8578,
+        "recall": 0.838,
+        "false_positive_rate": 0.0781,
+        "f1": 0.8478
+      },
+      "orders": {
+        "tp": 175,
+        "tn": 350,
+        "fp": 34,
+        "fn": 41,
+        "precision": 0.8373,
+        "recall": 0.8102,
+        "false_positive_rate": 0.0885,
+        "f1": 0.8235
+      }
+    }
+  },
+  "status_checks": {
+    "-1": "timeout",
+    "0": "transport",
+    "429": "http",
+    "503": "http"
+  }
+}
