@@ -86,6 +86,20 @@ The default caught all 36 fourfold spikes and all 120 readings in sustained twof
 
 HTTP 429, HTTP 503, timeout and transport errors are checked separately from latency. The replay measures synthetic observations and cannot estimate production incident prevalence or advance warning time. CI regenerates the results and compares them with the published JSON.
 
+## How long does an alert take?
+
+I grouped consecutive slow readings of the same scenario by target and seed. A first-reading alert has zero delay. Missed episodes are counted separately and excluded from delay statistics. Steps are observations per target, so elapsed time depends on the polling interval.
+
+| Detector | Gradual slowdowns detected | Median delay in steps | Longest delay | Mild spikes missed |
+| --- | ---: | ---: | ---: | ---: |
+| Isolation Forest | 6/6 | 7.5 | 13 | 12/36 |
+| Forest with slowdown threshold | 6/6 | 13 | 16 | 28/36 |
+| Rolling MAD alone | 6/6 | 13 | 16 | 28/36 |
+
+All three alerted on the first reading of all six sustained slowdowns and 36 fourfold spikes. The extra threshold reduced false alarms at the cost of slower drift detection. For this workload, the simpler rolling rule matches the combined detector on these measures and avoids training a model. Validate this choice on independent traffic before deployment.
+
+Run `python delay.py` from `ml-service` with the test dependencies installed. [Recorded delays](ml-service/delay-results.json) · [CI run](https://github.com/charan22-eng/Api-Failure-Prediction-System/actions/runs/50679157448)
+
 ## Synthetic slowdown benchmark
 
 Run `python benchmark.py` from `ml-service` after installing the dependencies above. Each scenario uses two targets with 50 ms and 350 ms baselines, Gaussian noise at 10% of each baseline and 100 warmup requests per target. The script injects 20 spikes into 400 scored observations. Both rules see identical samples in each scenario.

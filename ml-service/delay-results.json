@@ -1,0 +1,80 @@
+{
+  "production": {
+    "drift": {
+      "episodes": 6,
+      "missed": 0,
+      "median_steps": 13.0,
+      "max_steps": 16
+    },
+    "mild": {
+      "episodes": 36,
+      "missed": 28,
+      "median_steps": 0.0,
+      "max_steps": 0
+    },
+    "spike": {
+      "episodes": 36,
+      "missed": 0,
+      "median_steps": 0.0,
+      "max_steps": 0
+    },
+    "sustained": {
+      "episodes": 6,
+      "missed": 0,
+      "median_steps": 0.0,
+      "max_steps": 0
+    }
+  },
+  "rolling_mad": {
+    "drift": {
+      "episodes": 6,
+      "missed": 0,
+      "median_steps": 13.0,
+      "max_steps": 16
+    },
+    "mild": {
+      "episodes": 36,
+      "missed": 28,
+      "median_steps": 0.0,
+      "max_steps": 0
+    },
+    "spike": {
+      "episodes": 36,
+      "missed": 0,
+      "median_steps": 0.0,
+      "max_steps": 0
+    },
+    "sustained": {
+      "episodes": 6,
+      "missed": 0,
+      "median_steps": 0.0,
+      "max_steps": 0
+    }
+  },
+  "forest": {
+    "drift": {
+      "episodes": 6,
+      "missed": 0,
+      "median_steps": 7.5,
+      "max_steps": 13
+    },
+    "mild": {
+      "episodes": 36,
+      "missed": 12,
+      "median_steps": 0.0,
+      "max_steps": 0
+    },
+    "spike": {
+      "episodes": 36,
+      "missed": 0,
+      "median_steps": 0.0,
+      "max_steps": 0
+    },
+    "sustained": {
+      "episodes": 6,
+      "missed": 0,
+      "median_steps": 0.0,
+      "max_steps": 0
+    }
+  }
+}
