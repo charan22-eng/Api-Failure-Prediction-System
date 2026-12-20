@@ -13,6 +13,19 @@ class LatencyMonitor:
         self.targets = OrderedDict()
         self.lock = Lock()
 
+    @staticmethod
+    def _slow(history, latency):
+        center = median(row[0] for row in history)
+        mad = median(abs(row[0] - center) for row in history)
+        return latency > center + 3 * max(1, 1.4826 * mad)
+
+    def _predict(self, model, history, latency):
+        # A slowdown alert requires both tests. Reject ordinary readings
+        # cheaply while retaining them in the training window below.
+        if self.slow_only and not self._slow(history, latency):
+            return 1
+        return int(model.predict([[latency]])[0])
+
     def observe(self, name, status, latency):
         if status == -1:
             return -1, "timeout"
@@ -28,14 +41,7 @@ class LatencyMonitor:
             self.targets.move_to_end(name)
             history, count, model = self.targets[name]
             # Score against prior samples, never the point currently being classified.
-            score = int(model.predict([[latency]])[0]) if model is not None else 1
-            if score == -1 and self.slow_only:
-                # Isolation Forest also flags unusually fast responses. Require
-                # an upper-tail deviation from this target's prior observations.
-                center = median(row[0] for row in history)
-                mad = median(abs(row[0] - center) for row in history)
-                if latency <= center + 3 * max(1, 1.4826 * mad):
-                    score = 1
+            score = self._predict(model, history, latency) if model is not None else 1
             history.append([latency])
             count += 1
             if count == 50 or count % 100 == 0:
