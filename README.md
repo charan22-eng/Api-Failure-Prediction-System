@@ -86,6 +86,20 @@ The default caught all 36 fourfold spikes and all 120 readings in sustained twof
 
 HTTP 429, HTTP 503, timeout and transport errors are checked separately from latency. The replay measures synthetic observations and cannot estimate production incident prevalence or advance warning time. CI regenerates the results and compares them with the published JSON.
 
+## Can the monitor skip unnecessary predictions?
+
+The default rule alerts only when a reading crosses the rolling slowdown threshold and Isolation Forest also flags it. Checking the threshold first lets ordinary readings bypass prediction. Every successful reading still updates the bounded training history and the model still refits on the same schedule. The raw forest comparison continues to score fast readings.
+
+In a [paired CI run](https://github.com/charan22-eng/Api-Failure-Prediction-System/actions/runs/50681196251), the two evaluation orders agreed on all 1,200 scored synthetic readings. The new order reduced total detector call time by **43.1%**. It did not improve p95 on this sample.
+
+| Method | Total ms | Median µs | p95 µs | Max ms |
+| --- | ---: | ---: | ---: | ---: |
+| Forest first (previous) | 2,956.8 | 1,470.5 | 1,613.3 | 103.0 |
+| Threshold first (current) | 1,681.9 | 56.5 | 1,616.3 | 101.6 |
+| Rolling MAD reference | 51.4 | 42.4 | 60.9 | 0.09 |
+
+Run `python cost.py` in `ml-service` to repeat the [measurement](ml-service/cost-results.json). The benchmark precomputes the same chronological inputs for all detectors, rotates call order and measures elapsed time around each call. It excludes warmup and includes scheduled refits during scoring. The rolling reference handles only successful probes on fixed targets. It has no locking, eviction or training. Its decisions also matched here. This single run on shared hardware does not measure API response time, Kafka throughput or production cost.
+
 ## How long does an alert take?
 
 I grouped consecutive slow readings of the same scenario by target and seed. A first-reading alert has zero delay. Missed episodes are counted separately and excluded from delay statistics. Steps are observations per target, so elapsed time depends on the polling interval.

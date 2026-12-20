@@ -1,0 +1,74 @@
+{
+  "forest_decision_changes": 0,
+  "python": "3.11.18",
+  "sklearn": "1.4.0",
+  "architecture": "x86_64",
+  "seeds": [
+    17,
+    42,
+    101
+  ],
+  "disagreements": 0,
+  "detectors": {
+    "production": {
+      "timing": {
+        "calls": 1200,
+        "total_ms": 1681.939,
+        "p50_us": 56.456,
+        "p95_us": 1616.271,
+        "p99_us": 2277.779,
+        "p100_us": 101621.231
+      },
+      "metrics": {
+        "tp": 296,
+        "tn": 764,
+        "fp": 4,
+        "fn": 136,
+        "precision": 0.9867,
+        "recall": 0.6852,
+        "false_positive_rate": 0.0052,
+        "f1": 0.8087
+      }
+    },
+    "forest_first": {
+      "timing": {
+        "calls": 1200,
+        "total_ms": 2956.764,
+        "p50_us": 1470.499,
+        "p95_us": 1613.256,
+        "p99_us": 2457.825,
+        "p100_us": 102996.504
+      },
+      "metrics": {
+        "tp": 296,
+        "tn": 764,
+        "fp": 4,
+        "fn": 136,
+        "precision": 0.9867,
+        "recall": 0.6852,
+        "false_positive_rate": 0.0052,
+        "f1": 0.8087
+      }
+    },
+    "rolling_mad": {
+      "timing": {
+        "calls": 1200,
+        "total_ms": 51.356,
+        "p50_us": 42.41,
+        "p95_us": 60.924,
+        "p99_us": 72.786,
+        "p100_us": 92.052
+      },
+      "metrics": {
+        "tp": 296,
+        "tn": 764,
+        "fp": 4,
+        "fn": 136,
+        "precision": 0.9867,
+        "recall": 0.6852,
+        "false_positive_rate": 0.0052,
+        "f1": 0.8087
+      }
+    }
+  }
+}
