@@ -24,25 +24,30 @@ def scenario(step):
     return "normal", 1
 
 
-def replay(seed):
+def stream(seed):
     rng = Random(seed)
-    monitor = LatencyMonitor()
-    forest = LatencyMonitor(slow_only=False)
-    histories = defaultdict(list)
     for step in range(-100, 200):
         kind, factor = scenario(step)
         for name, center in TARGETS.items():
             value = max(1, round(rng.gauss(center, .1 * center) * factor))
-            history = histories[name]
-            observed, _ = monitor.observe(name, 200, value)
-            raw, _ = forest.observe(name, 200, value)
-            if step >= 0:
-                mid = median(history)
-                mad = median(abs(x - mid) for x in history)
-                yield dict(seed=seed, target=name, step=step, scenario=kind,
-                           incident=factor > 1, production=observed == -1, forest=raw == -1,
-                           rolling_mad=value > mid + 3 * max(1, 1.4826 * mad))
-            history.append(value)
+            yield step, kind, factor, name, value
+
+
+def replay(seed):
+    monitor = LatencyMonitor()
+    forest = LatencyMonitor(slow_only=False)
+    histories = defaultdict(list)
+    for step, kind, factor, name, value in stream(seed):
+        history = histories[name]
+        observed, _ = monitor.observe(name, 200, value)
+        raw, _ = forest.observe(name, 200, value)
+        if step >= 0:
+            mid = median(history)
+            mad = median(abs(x - mid) for x in history)
+            yield dict(seed=seed, target=name, step=step, scenario=kind,
+                       incident=factor > 1, production=observed == -1, forest=raw == -1,
+                       rolling_mad=value > mid + 3 * max(1, 1.4826 * mad))
+        history.append(value)
 
 
 def metrics(rows, detector):
